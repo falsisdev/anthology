@@ -1,5 +1,6 @@
 const { sortStreamsByQuality } = require("../shared/quality.js");
 const { loadConfig, val, wrapAll } = require("../shared/config.js");
+const { timeoutSignal } = require("../shared/http.js");
 
 var _cfgReady = null;
 function cfgReady() {
@@ -15,12 +16,12 @@ function cfgReady() {
 
 /**
  * Anthology - HDFilmDelisi Provider
- * https://hdfilmdelisi.one
+ * https://hdfilmdelisi1.com
  * JSON API (api/films, api/search) + VidMody şifreli oynatıcı üzerinden HLS akışları.
  * Kaynak: Cloudstream HDFilmDelisi/VidMody mantığının Nuvio JS uyarlaması.
  */
 
-var BASE_URL = 'https://hdfilmdelisi.one';
+var BASE_URL = 'https://hdfilmdelisi1.com';
 var TMDB_API_KEY = '500330721680edb6d5f7f12ba7cd9023';
 
 var HEADERS = {
@@ -55,9 +56,7 @@ function ultraClean(str) {
 function fetchWithTimeout(url, options, ms) {
     var opts = options || {};
     try {
-        if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
-            opts.signal = AbortSignal.timeout(ms || 15000);
-        }
+        opts.signal = timeoutSignal(ms || 15000);
     } catch (e) {}
     return fetch(url, opts);
 }

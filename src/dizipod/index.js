@@ -561,9 +561,18 @@ async function getCatalog(args) {
   try {
     var type = (args && args.type) || 'series';
     var catUrl = type === 'movie' ? (BASE_URL + '/filmler/') : (BASE_URL + '/trendler/');
-    var res = await fetch(catUrl, { headers: HEADERS, signal: timeoutSignal(8000) });
-    if (!res.ok) return { metas: [] };
-    var html = await res.text();
+    var html = '';
+    try {
+      var res = await fetch(catUrl, { headers: HEADERS, signal: timeoutSignal(12000) });
+      if (res.ok) html = await res.text();
+    } catch (e) {}
+    if (!html) {
+      try {
+        var fbRes = await fetch(BASE_URL + '/', { headers: HEADERS, signal: timeoutSignal(12000) });
+        if (fbRes.ok) html = await fbRes.text();
+      } catch (e) {}
+    }
+    if (!html) return { metas: [] };
 
     var metas = [];
     var seen = {};

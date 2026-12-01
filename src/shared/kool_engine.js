@@ -139,13 +139,11 @@ async function resolveKoolPool(channelKey, pool, koolBase) {
         : allVariants.filter(function (v) { return v.pool === pool; });
     if (candidates.length === 0) return null;
 
-    var maxTries = Math.min(candidates.length, 3);
+    var maxTries = Math.min(candidates.length, 2);
     for (var i = 0; i < maxTries; i++) {
         var v = candidates[i];
         var resolved = await resolveSingleKoolVariant(koolBase, v);
-        if (!resolved || !resolved.url) continue;
-        var alive = await testStreamAlive(resolved.url, resolved.headers);
-        if (alive) {
+        if (resolved && resolved.url) {
             return resolved;
         }
     }
@@ -163,12 +161,23 @@ function formatKoolStream(resolved, channelName) {
         shortPool = 'Kool S7';
     }
     var qualTag = resolved.quality >= 2160 ? '4K UHD' : (resolved.quality >= 1080 ? '1080p FHD' : 'HD');
+    var hdrs = resolved.headers || { 'User-Agent': DEFAULT_UA };
     return {
         name: '⌜ ' + shortPool + ' ⌟',
         title: channelName + ' [Kool.ws · ' + poolLabel + ' · ' + qualTag + ']',
         url: resolved.url,
-        headers: resolved.headers,
-        behaviorHints: { isLive: true }
+        quality: resolved.quality >= 2160 ? '2160p' : (resolved.quality >= 1080 ? '1080p' : '720p'),
+        type: 'hls',
+        format: 'hls',
+        isHls: true,
+        headers: hdrs,
+        behaviorHints: {
+            isLive: true,
+            notWebReady: true,
+            proxyHeaders: {
+                request: hdrs
+            }
+        }
     };
 }
 

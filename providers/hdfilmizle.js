@@ -1,7 +1,7 @@
 /**
  * Anthology Provider: hdfilmizle
  * Built from src/hdfilmizle/index.js
- * Build: v1.8.44 (anthology build system)
+ * Build: v1.8.45 (anthology build system)
  */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
@@ -91,6 +91,7 @@ var require_config = __commonJS({
     var CONFIG_TTL_MS = 10 * 60 * 1e3;
     var _cfg = null;
     var _cfgTime = 0;
+    var _cfgInFlight = null;
     function _cfgLocalRead() {
       try {
         if (typeof require === "undefined") return null;
@@ -116,11 +117,28 @@ var require_config = __commonJS({
       return null;
     }
     function _cfgFetch() {
+      var sig;
+      try {
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          sig = AbortSignal.timeout(1500);
+        } else if (typeof AbortController !== "undefined") {
+          var ctrl = new AbortController();
+          setTimeout(function() {
+            try {
+              ctrl.abort();
+            } catch (e) {
+            }
+          }, 1500);
+          sig = ctrl.signal;
+        }
+      } catch (e) {
+      }
       return fetch(CONFIG_URL, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
           "Accept": "application/json"
-        }
+        },
+        signal: sig
       }).then(function(res) {
         if (!res || !res.ok) throw new Error("config.json " + (res && res.status));
         if (typeof res.json === "function") return res.json();
@@ -132,21 +150,25 @@ var require_config = __commonJS({
     function loadConfig2() {
       var now = Date.now();
       if (_cfg && now - _cfgTime < CONFIG_TTL_MS) return Promise.resolve(_cfg);
+      if (_cfgInFlight) return _cfgInFlight;
       var local = _cfgLocalRead();
       if (local && typeof local === "object") {
         _cfg = local;
         _cfgTime = now;
         return Promise.resolve(_cfg);
       }
-      return _cfgFetch().then(function(c) {
+      _cfgInFlight = _cfgFetch().then(function(c) {
         _cfg = c && typeof c === "object" ? c : {};
-        _cfgTime = now;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       }).catch(function() {
-        _cfg = null;
-        _cfgTime = now;
+        _cfg = _cfg || null;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       });
+      return _cfgInFlight;
     }
     function val2(pathStr) {
       if (!_cfg || !pathStr) return void 0;
@@ -186,9 +208,46 @@ var require_config = __commonJS({
   }
 });
 
+// src/shared/http.js
+var require_http = __commonJS({
+  "src/shared/http.js"(exports2, module2) {
+    var DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    function timeoutSignal2(ms) {
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+        return AbortSignal.timeout(ms);
+      }
+      var controller = new AbortController();
+      setTimeout(function() {
+        controller.abort();
+      }, ms);
+      return controller.signal;
+    }
+    function fetchWithTimeout2(url, options, ms) {
+      ms = ms || 1e4;
+      options = options || {};
+      if (!options.signal) {
+        options.signal = timeoutSignal2(ms);
+      }
+      if (!options.headers) {
+        options.headers = {};
+      }
+      if (!options.headers["User-Agent"] && !options.headers["user-agent"]) {
+        options.headers["User-Agent"] = DEFAULT_UA;
+      }
+      return fetch(url, options);
+    }
+    module2.exports = {
+      DEFAULT_UA,
+      timeoutSignal: timeoutSignal2,
+      fetchWithTimeout: fetchWithTimeout2
+    };
+  }
+});
+
 // src/hdfilmizle/index.js
 var { sortStreamsByQuality } = require_quality();
 var { loadConfig, val, wrapAll } = require_config();
+var { timeoutSignal } = require_http();
 var _cfgReady = null;
 function cfgReady() {
   if (!_cfgReady) {
@@ -203,7 +262,7 @@ function cfgReady() {
   }
   return _cfgReady;
 }
-var BASES = ["https://www.hdfilmizle.vip", "https://www.hdfilmizle.ink"];
+var BASES = ["https://www.hdfilmizle.live", "https://www.hdfilmizle.to", "https://www.hdfilmizle.ink", "https://www.hdfilmizle.vip"];
 var TMDB_API_KEY = "500330721680edb6d5f7f12ba7cd9023";
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML like Gecko) Chrome/120.0.0.0 Safari/537.36";
 function ultraClean(str) {
@@ -213,9 +272,7 @@ function ultraClean(str) {
 function fetchWithTimeout(url, options, ms) {
   var opts = options || {};
   try {
-    if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
-      opts.signal = AbortSignal.timeout(ms || 15e3);
-    }
+    opts.signal = timeoutSignal(ms || 15e3);
   } catch (e) {
   }
   return fetch(url, opts);
@@ -336,40 +393,45 @@ function parseCards(html, base) {
 }
 function searchVip(query) {
   return __async(this, null, function* () {
-    try {
-      var base = BASES && BASES[0] || "https://www.hdfilmizle.vip";
-      var form = new URLSearchParams();
-      form.append("query", query);
-      var res = yield fetchWithTimeout(base + "/search/", {
-        method: "POST",
-        headers: {
-          "User-Agent": UA,
-          "Content-Type": "application/x-www-form-urlencoded",
-          "Referer": base + "/"
-        },
-        body: form.toString()
-      }, 15e3);
-      if (!res.ok) return [];
-      var items = yield res.json();
-      if (!Array.isArray(items)) return [];
-      var out = [];
-      for (var i = 0; i < items.length; i++) {
-        var item = items[i];
-        if (!item || !item.slug) continue;
-        var href = base + "/" + item.slug.replace(/^\/+|\/+$/g, "") + "/";
-        var poster = item.thumb_url ? item.thumb_url.startsWith("http") ? item.thumb_url : base + item.thumb_url : "";
-        out.push({
-          title: item.name || "",
-          href,
-          poster,
-          base,
-          year: item.year ? parseInt(item.year, 10) : null
-        });
+    var basesToTry = BASES && BASES.length ? BASES : ["https://www.hdfilmizle.live"];
+    for (var bi = 0; bi < basesToTry.length; bi++) {
+      var base = basesToTry[bi];
+      if (!base || base.indexOf("ink") !== -1) continue;
+      try {
+        var form = new URLSearchParams();
+        form.append("query", query);
+        var res = yield fetchWithTimeout(base + "/search/", {
+          method: "POST",
+          headers: {
+            "User-Agent": UA,
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": base + "/"
+          },
+          body: form.toString()
+        }, 9e3);
+        if (!res.ok) continue;
+        var items = yield res.json();
+        if (!Array.isArray(items) || items.length === 0) return [];
+        var out = [];
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          if (!item || !item.slug) continue;
+          var href = base + "/" + item.slug.replace(/^\/+|\/+$/g, "") + "/";
+          var poster = item.thumb_url ? item.thumb_url.startsWith("http") ? item.thumb_url : base + item.thumb_url : "";
+          out.push({
+            title: item.name || "",
+            href,
+            poster,
+            base,
+            year: item.year ? parseInt(item.year, 10) : null
+          });
+        }
+        if (out.length > 0) return out;
+      } catch (e) {
       }
-      return out;
-    } catch (e) {
-      return [];
     }
+    return [];
   });
 }
 function searchAll(query) {
@@ -637,7 +699,12 @@ function extractStreamsFromFilmPage(pageUrl, base) {
               if (iframeUrl.indexOf("vidrame.") !== -1) {
                 var vr = yield resolveVidrame(iframeUrl, pageUrl);
                 if (vr && vr.streamUrl) {
-                  var vrHeaders = { "User-Agent": "ExoPlayerLib/2.19.1", "Referer": "https://vidrame.pro/" };
+                  var vrOrig = "https://vidrame.pro";
+                  try {
+                    vrOrig = new URL(iframeUrl).origin;
+                  } catch (e) {
+                  }
+                  var vrHeaders = { "User-Agent": "ExoPlayerLib/2.19.1", "Referer": vrOrig + "/" };
                   streams.push({
                     name: "HDFilmIzle",
                     title: "\u231C HDFilmIzle \u231F | Vidrame (" + pLang + " - 1080p HLS)",
@@ -654,7 +721,12 @@ function extractStreamsFromFilmPage(pageUrl, base) {
               } else if (iframeUrl.indexOf("vidmoxy.") !== -1) {
                 var vm = yield resolveVidmoxy(iframeUrl, pageUrl);
                 if (vm && vm.streamUrl) {
-                  var vmHeaders = { "User-Agent": "ExoPlayerLib/2.19.1", "Referer": "https://vidmoxy.net/" };
+                  var vmOrig = "https://vidmoxy.net";
+                  try {
+                    vmOrig = new URL(iframeUrl).origin;
+                  } catch (e) {
+                  }
+                  var vmHeaders = { "User-Agent": "ExoPlayerLib/2.19.1", "Referer": vmOrig + "/" };
                   streams.push({
                     name: "HDFilmIzle",
                     title: "\u231C HDFilmIzle \u231F | Vidmoxy (" + pLang + " - 1080p HLS)",
@@ -818,17 +890,14 @@ function getCatalog(args) {
       if (query) {
         cards = yield searchAll(query);
       } else {
-        var base = BASES[0];
-        var url = base.indexOf("vip") !== -1 ? base + "/" : base + "/film/";
-        var res = yield fetchWithTimeout(url, { headers: headersFor(base) }, 15e3);
-        if (res.ok) {
-          cards = parseCards(yield res.text(), base);
-        }
-        if (cards.length === 0 && BASES[1]) {
-          var b2 = BASES[1];
-          var u2 = b2.indexOf("vip") !== -1 ? b2 + "/" : b2 + "/film/";
-          var r2 = yield fetchWithTimeout(u2, { headers: headersFor(b2) }, 15e3);
-          if (r2.ok) cards = parseCards(yield r2.text(), b2);
+        for (var bi = 0; bi < BASES.length && cards.length === 0; bi++) {
+          try {
+            var b = BASES[bi];
+            var u = b.indexOf("ink") !== -1 ? b + "/film/" : b + "/";
+            var r = yield fetchWithTimeout(u, { headers: headersFor(b) }, 9e3);
+            if (r.ok) cards = parseCards(yield r.text(), b);
+          } catch (e) {
+          }
         }
       }
       var metas = cards.slice(0, 30).map(function(c) {

@@ -1,5 +1,6 @@
 const { sortStreamsByQuality } = require("../shared/quality.js");
 const { loadConfig, val, wrapAll } = require("../shared/config.js");
+const { timeoutSignal } = require("../shared/http.js");
 
 var _cfgReady = null;
 function cfgReady() {
@@ -21,12 +22,12 @@ function cfgReady() {
 
 var cheerio = require('cheerio-without-node-native');
 
-var BASE_URL = 'https://ddizimom.icu';
+var BASE_URL = 'https://ddizimom.biz';
 var TMDB_API_KEY = '500330721680edb6d5f7f12ba7cd9023';
 
 var HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-  'Referer': 'https://ddizimom.icu/'
+  'Referer': 'https://ddizimom.biz/'
 };
 
 async function resolveTmdbInfo(id, mediaType) {
@@ -272,9 +273,18 @@ async function getCatalog(args) {
       return { metas };
     }
 
-    const res = await fetch(`${BASE_URL}/diziler`, { headers: HEADERS });
-    if (!res.ok) return { metas: [] };
-    const html = await res.text();
+    var html = '';
+    for (var ci = 0; ci < 2; ci++) {
+      var targetCatUrl = ci === 0 ? `${BASE_URL}/diziler` : `${BASE_URL}/`;
+      try {
+        const res = await fetch(targetCatUrl, { headers: HEADERS, signal: timeoutSignal(10000) });
+        if (res.ok) {
+          html = await res.text();
+          if (html && html.indexOf('/dizi/') !== -1) break;
+        }
+      } catch (e) {}
+    }
+    if (!html) return { metas: [] };
     const $ = cheerio.load(html);
 
     $('a').each((i, el) => {

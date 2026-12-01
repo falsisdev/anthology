@@ -65,7 +65,7 @@ function fetchChannels() {
 }
 
 function cleanKey(s) {
-    return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+    return (s || '').toString().toLowerCase().replace(/\.tr$/i, '').replace(/[^a-z0-9]/g, '').replace(/(?:fhd|uhd|4k|hd|sd)$/g, '');
 }
 
 function parseSportChannels(content) {
@@ -128,12 +128,23 @@ function parseSportChannels(content) {
 }
 
 function makeStream(name, title, url, headers) {
+    var hdrs = headers || _HEADERS;
     return {
         name: name,
         title: title,
         url: url,
-        headers: headers,
-        behaviorHints: { isLive: true }
+        quality: '1080p',
+        type: 'hls',
+        format: 'hls',
+        isHls: true,
+        headers: hdrs,
+        behaviorHints: {
+            isLive: true,
+            notWebReady: true,
+            proxyHeaders: {
+                request: hdrs
+            }
+        }
     };
 }
 

@@ -1,7 +1,7 @@
 /**
  * Anthology Provider: anthology_ulusal
  * Built from src/anthology_ulusal/index.js
- * Build: v1.8.44 (anthology build system)
+ * Build: v1.8.45 (anthology build system)
  */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
@@ -130,6 +130,7 @@ var require_config = __commonJS({
     var CONFIG_TTL_MS = 10 * 60 * 1e3;
     var _cfg = null;
     var _cfgTime = 0;
+    var _cfgInFlight = null;
     function _cfgLocalRead() {
       try {
         if (typeof require === "undefined") return null;
@@ -155,11 +156,28 @@ var require_config = __commonJS({
       return null;
     }
     function _cfgFetch() {
+      var sig;
+      try {
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          sig = AbortSignal.timeout(1500);
+        } else if (typeof AbortController !== "undefined") {
+          var ctrl = new AbortController();
+          setTimeout(function() {
+            try {
+              ctrl.abort();
+            } catch (e) {
+            }
+          }, 1500);
+          sig = ctrl.signal;
+        }
+      } catch (e) {
+      }
       return fetch(CONFIG_URL, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
           "Accept": "application/json"
-        }
+        },
+        signal: sig
       }).then(function(res) {
         if (!res || !res.ok) throw new Error("config.json " + (res && res.status));
         if (typeof res.json === "function") return res.json();
@@ -171,21 +189,25 @@ var require_config = __commonJS({
     function loadConfig() {
       var now = Date.now();
       if (_cfg && now - _cfgTime < CONFIG_TTL_MS) return Promise.resolve(_cfg);
+      if (_cfgInFlight) return _cfgInFlight;
       var local = _cfgLocalRead();
       if (local && typeof local === "object") {
         _cfg = local;
         _cfgTime = now;
         return Promise.resolve(_cfg);
       }
-      return _cfgFetch().then(function(c) {
+      _cfgInFlight = _cfgFetch().then(function(c) {
         _cfg = c && typeof c === "object" ? c : {};
-        _cfgTime = now;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       }).catch(function() {
-        _cfg = null;
-        _cfgTime = now;
+        _cfg = _cfg || null;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       });
+      return _cfgInFlight;
     }
     function val(pathStr) {
       if (!_cfg || !pathStr) return void 0;
@@ -397,13 +419,11 @@ var require_kool_engine = __commonJS({
           return v2.pool === pool;
         });
         if (candidates.length === 0) return null;
-        var maxTries = Math.min(candidates.length, 3);
+        var maxTries = Math.min(candidates.length, 2);
         for (var i = 0; i < maxTries; i++) {
           var v = candidates[i];
           var resolved = yield resolveSingleKoolVariant(koolBase, v);
-          if (!resolved || !resolved.url) continue;
-          var alive = yield testStreamAlive(resolved.url, resolved.headers);
-          if (alive) {
+          if (resolved && resolved.url) {
             return resolved;
           }
         }
@@ -421,12 +441,23 @@ var require_kool_engine = __commonJS({
         shortPool = "Kool S7";
       }
       var qualTag = resolved.quality >= 2160 ? "4K UHD" : resolved.quality >= 1080 ? "1080p FHD" : "HD";
+      var hdrs = resolved.headers || { "User-Agent": DEFAULT_UA };
       return {
         name: "\u231C " + shortPool + " \u231F",
         title: channelName + " [Kool.ws \xB7 " + poolLabel + " \xB7 " + qualTag + "]",
         url: resolved.url,
-        headers: resolved.headers,
-        behaviorHints: { isLive: true }
+        quality: resolved.quality >= 2160 ? "2160p" : resolved.quality >= 1080 ? "1080p" : "720p",
+        type: "hls",
+        format: "hls",
+        isHls: true,
+        headers: hdrs,
+        behaviorHints: {
+          isLive: true,
+          notWebReady: true,
+          proxyHeaders: {
+            request: hdrs
+          }
+        }
       };
     }
     function resolveAllKoolStreams(channelKey, channelName) {
@@ -473,14 +504,15 @@ var require_kool_engine = __commonJS({
 var require_sport_engine = __commonJS({
   "src/shared/sport_engine.js"(exports2, module2) {
     var { loadConfig, val } = require_config();
+    var { timeoutSignal } = require_http();
     var { resolveAllKoolStreams, getKoolKeyByUrlOrId } = require_kool_engine();
     var TARAFTARIUM_SITE = "https://taraftarium24-246.top/";
     var TARAFTARIUM_API = "https://teletv15.top";
     var TARAFTARIUM_BASE_NUM = 246;
-    var ARDA_SITE = "https://selcuksporkral1.cc";
+    var ARDA_SITE = "https://selcuksporkral4.cc";
     var ALEMDAR_SITE = "https://alemdarsport.cfd";
-    var MAHSUN_SITE = "https://mahsunsports58.xyz";
-    var PAPAZ_SITE = "https://www.papazsports1033.pro";
+    var MAHSUN_SITE = "https://mahsunsports63.xyz";
+    var PAPAZ_SITE = "https://www.papazsports1040.pro";
     var _HEADERS = {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML like Gecko) Chrome/120.0.0.0 Safari/537.36",
       "Accept": "*/*"
@@ -805,7 +837,7 @@ var require_sport_engine = __commonJS({
       }
       var baseApi = _resolvedT24Api || TARAFTARIUM_API;
       var baseSite = _resolvedT24Site || TARAFTARIUM_SITE;
-      return fetch(baseApi + "/load/channels.php", { headers: _HEADERS }).then(function(res) {
+      return fetch(baseApi + "/load/channels.php", { headers: _HEADERS, signal: timeoutSignal(3500) }).then(function(res) {
         if (res && res.status === 200) {
           _resolvedT24Api = baseApi;
           _resolvedT24Site = baseSite;
@@ -826,7 +858,7 @@ var require_sport_engine = __commonJS({
           }
           var curN = cands[i++];
           var candUrl = "https://taraftarium24-" + curN + ".top/";
-          return fetch(candUrl, { headers: _HEADERS }).then(function(r) {
+          return fetch(candUrl, { headers: _HEADERS, signal: timeoutSignal(3e3) }).then(function(r) {
             return r.text();
           }).then(function(html) {
             if (!html) return tryNext();
@@ -847,7 +879,7 @@ var require_sport_engine = __commonJS({
       if (!channelId) return Promise.resolve(null);
       return resolveTaraftariumBase().then(function(base) {
         var apiUrl = base.api + "/load/yayinlink.php?id=" + encodeURIComponent(channelId);
-        return fetch(apiUrl, { headers: _HEADERS }).then(function(res) {
+        return fetch(apiUrl, { headers: _HEADERS, signal: timeoutSignal(3500) }).then(function(res) {
           return res.json();
         }).then(function(data) {
           if (data && data.deismackanal && typeof data.deismackanal === "string" && data.deismackanal.indexOf("m3u8") !== -1) {
@@ -857,7 +889,7 @@ var require_sport_engine = __commonJS({
               headers: {
                 "User-Agent": _HEADERS["User-Agent"],
                 "Referer": base.site,
-                "Origin": base.site
+                "Origin": base.site.replace(/\/+$/, "")
               }
             };
           }
@@ -875,7 +907,8 @@ var require_sport_engine = __commonJS({
         headers: {
           "User-Agent": _HEADERS["User-Agent"],
           "Referer": refHeader
-        }
+        },
+        signal: timeoutSignal(3500)
       }).then(function(res) {
         return res.text();
       }).then(function(html) {
@@ -886,7 +919,8 @@ var require_sport_engine = __commonJS({
           headers: {
             "User-Agent": _HEADERS["User-Agent"],
             "Referer": watchUrl
-          }
+          },
+          signal: timeoutSignal(3500)
         });
       }).then(function(res) {
         return res ? res.text() : null;
@@ -929,7 +963,7 @@ var require_sport_engine = __commonJS({
         });
       }
       var channelUrl = ALEMDAR_SITE + "/channel.php?id=" + encodeURIComponent(channelId);
-      return fetch(channelUrl, { headers: _HEADERS }).then(function(res) {
+      return fetch(channelUrl, { headers: _HEADERS, signal: timeoutSignal(3500) }).then(function(res) {
         return res.text();
       }).then(function(html) {
         var flotfMatch = html.match(/flotfUrl\s*=\s*[`'"](https:\/\/[^`'"]+index\.m3u8)/);
@@ -959,18 +993,22 @@ var require_sport_engine = __commonJS({
         return Promise.resolve(_cachedMahsunBase);
       }
       var probeUrl = MAHSUN_SITE + "/event.html?id=androstreamlivebs1";
-      return fetch(probeUrl, { headers: _HEADERS }).then(function(res) {
+      return fetch(probeUrl, { headers: _HEADERS, signal: timeoutSignal(3500) }).then(function(res) {
         return res.text();
       }).then(function(html) {
-        var baseMatch = html.match(/["'](https:\/\/andro\.[^"']+\/checklist\/)["']/);
-        if (baseMatch) {
-          _cachedMahsunBase = baseMatch[1];
+        var re = /["'](https:\/\/andro\.[^"']+\/checklist\/)["']/g;
+        var m, last = null;
+        while ((m = re.exec(html)) !== null) {
+          last = m[1];
+        }
+        if (last) {
+          _cachedMahsunBase = last;
           _cachedMahsunTime = now;
           return _cachedMahsunBase;
         }
         throw new Error("No mahsun base");
       }).catch(function() {
-        var fallback = "https://andro.evrenesoglu235.click/checklist/";
+        var fallback = "https://andro.evrenesoglu255.click/checklist/";
         _cachedMahsunBase = fallback;
         _cachedMahsunTime = now;
         return fallback;
@@ -1008,7 +1046,8 @@ var require_sport_engine = __commonJS({
           "X-Requested-With": "XMLHttpRequest",
           "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
         },
-        body: "channel=" + encodeURIComponent(channelId)
+        body: "channel=" + encodeURIComponent(channelId),
+        signal: timeoutSignal(3500)
       }).then(function(res) {
         return res.json();
       }).then(function(json) {
@@ -1030,12 +1069,23 @@ var require_sport_engine = __commonJS({
       });
     }
     function makeStream(name, title, url, headers) {
+      var hdrs = headers || { "User-Agent": _HEADERS["User-Agent"] };
       return {
         name,
         title,
         url,
-        headers,
-        behaviorHints: { isLive: true }
+        quality: "1080p",
+        type: "hls",
+        format: "hls",
+        isHls: true,
+        headers: hdrs,
+        behaviorHints: {
+          isLive: true,
+          notWebReady: true,
+          proxyHeaders: {
+            request: hdrs
+          }
+        }
       };
     }
     function extractCanonicalKey(s) {
@@ -1096,9 +1146,10 @@ var require_sport_engine = __commonJS({
         return yield resolveAllKoolStreams(canonicalKey, chTitle);
       });
     }
-    function resolveMultiSportStreams(channelIdOrName, fallbackTitle) {
+    function resolveMultiSportStreams(channelIdOrName, fallbackTitle, opts) {
       return __async(this, null, function* () {
         yield initSportConfig();
+        opts = opts || {};
         var map = findSportChannelMapping(channelIdOrName);
         var chTitle = fallbackTitle || map && map.name || String(channelIdOrName).toUpperCase();
         var koolKeyFromUrl = getKoolKeyByUrlOrId(channelIdOrName);
@@ -1110,7 +1161,7 @@ var require_sport_engine = __commonJS({
         var alPromise = map && map.alemdarsport ? withTimeout(fetchAlemdarStream(map.alemdarsport), pTimeout) : Promise.resolve(null);
         var mPromise = map && map.mahsunsports ? withTimeout(fetchMahsunStream(map.mahsunsports), pTimeout) : Promise.resolve(null);
         var pPromise = map && map.papazsports ? withTimeout(fetchPapazStream(map.papazsports), pTimeout) : Promise.resolve(null);
-        var kPromise = canonicalKey ? withTimeout(resolveAllKoolStreams(canonicalKey, chTitle), 5500) : Promise.resolve([]);
+        var kPromise = !opts.skipKool && canonicalKey ? withTimeout(resolveAllKoolStreams(canonicalKey, chTitle), 5500) : Promise.resolve([]);
         var results = yield Promise.all([mPromise, alPromise, tPromise, aPromise, pPromise, kPromise]);
         var streams = [];
         var seen = {};
@@ -1227,8 +1278,19 @@ var require_live_tv_engine = __commonJS({
       });
     }
     function cleanKey(s) {
-      return (s || "").toString().replace(/İ/g, "I").replace(/ı/g, "i").toLowerCase().replace(/[^a-z0-9]/g, "");
+      return (s || "").toString().replace(/İ/g, "I").replace(/ı/g, "i").toLowerCase().replace(/\.tr$/i, "").replace(/[^a-z0-9]/g, "");
     }
+    function stripQualitySuffix(k) {
+      return (k || "").replace(/(?:fhd|uhd|4k|hd|sd|tr)$/g, "") || k;
+    }
+    var VERIFIED_LIVE_BACKUPS = {
+      "trtspor": "https://tv-trtspor1.medya.trt.com.tr/master.m3u8",
+      "trtsporyildiz": "https://tv-trtspor2.medya.trt.com.tr/master.m3u8",
+      "trt1": "https://tv-trt1.medya.trt.com.tr/master.m3u8",
+      "aspor": "https://trkvz-live.ercdn.net/asportv/asportv.m3u8",
+      "fbtv": "http://1hskrdto.rocketcdn.com/fenerbahcetv.smil/playlist.m3u8",
+      "tv85": "https://tv8.daioncdn.net/tv8bucuk/tv8bucuk.m3u8?app=tv8bucuk_web&ce=3"
+    };
     function parseGroupChannels(content, matchGroup) {
       var lines = String(content || "").split("\n");
       var channels = [];
@@ -1264,12 +1326,23 @@ var require_live_tv_engine = __commonJS({
         if (b2) b2[1].split("|").forEach(function(u2) {
           if (u2 && u2.trim()) backups.push(u2.trim());
         });
+        var namedSrcs = [];
+        var srcMatch = line.match(/tvg-src="([^"]+)"/i);
+        if (srcMatch && srcMatch[1]) {
+          var srcParts = srcMatch[1].split("|");
+          for (var psi = 0; psi + 1 < srcParts.length; psi += 2) {
+            var sName = (srcParts[psi] || "").trim();
+            var sUrl = (srcParts[psi + 1] || "").trim();
+            if (sName && sUrl) namedSrcs.push({ name: sName, url: sUrl });
+          }
+        }
         channels.push({
           id: channelId,
           name: channelName,
           logo,
           url: streamUrl,
           backups,
+          namedSrcs,
           lang: parseTvgLang(line)
         });
       }
@@ -1287,21 +1360,24 @@ var require_live_tv_engine = __commonJS({
     function findMatchingChannel(channels, targetId) {
       var raw = String(targetId || "").trim();
       var searchKey = cleanKey(raw.replace(/^tv:/i, ""));
+      var searchBare = stripQualitySuffix(searchKey);
       if (!searchKey) return null;
       for (var i = 0; i < channels.length; i++) {
         var ch = channels[i];
         var cId = cleanKey(ch.id.replace(/^tv:/i, ""));
         var cName = cleanKey(ch.name);
-        if (ch.id === raw || cId === searchKey || cName === searchKey) {
+        var cIdBare = stripQualitySuffix(cId);
+        var cNameBare = stripQualitySuffix(cName);
+        if (ch.id === raw || cId === searchKey || cName === searchKey || cIdBare === searchBare || cNameBare === searchBare) {
           return ch;
         }
       }
-      if (searchKey.length >= 4) {
+      if (searchBare.length >= 4) {
         for (var j = 0; j < channels.length; j++) {
           var ch2 = channels[j];
-          var cId2 = cleanKey(ch2.id.replace(/^tv:/i, ""));
-          var cName2 = cleanKey(ch2.name);
-          if (cName2.length >= 4 && (cName2.indexOf(searchKey) !== -1 || searchKey.indexOf(cName2) !== -1) || cId2.length >= 4 && (cId2.indexOf(searchKey) !== -1 || searchKey.indexOf(cId2) !== -1)) {
+          var cId2 = stripQualitySuffix(cleanKey(ch2.id.replace(/^tv:/i, "")));
+          var cName2 = stripQualitySuffix(cleanKey(ch2.name));
+          if (cName2.length >= 4 && (cName2.indexOf(searchBare) !== -1 || searchBare.indexOf(cName2) !== -1) || cId2.length >= 4 && (cId2.indexOf(searchBare) !== -1 || searchBare.indexOf(cId2) !== -1)) {
             return ch2;
           }
         }
@@ -1318,12 +1394,23 @@ var require_live_tv_engine = __commonJS({
           behaviorHints: { isLive: true }
         };
       }
+      var isMp4 = /\.mp4(?:\?|$)/i.test(url || "");
       return {
         name: streamName,
         title: liveLabel,
         url,
+        quality: "1080p",
+        type: isMp4 ? "mp4" : "hls",
+        format: isMp4 ? "mp4" : "hls",
+        isHls: !isMp4,
         headers: _HEADERS,
-        behaviorHints: { isLive: true }
+        behaviorHints: {
+          isLive: true,
+          notWebReady: true,
+          proxyHeaders: {
+            request: _HEADERS
+          }
+        }
       };
     }
     function createLiveTvProvider2(opts) {
@@ -1382,6 +1469,20 @@ var require_live_tv_engine = __commonJS({
                   officialStreams.push(buildStreamEntry(streamName, ch.name + bSuffix, ch.name + bSuffix, bUrl));
                 }
               }
+            }
+            if (ch.namedSrcs && ch.namedSrcs.length > 0) {
+              for (var nsi = 0; nsi < ch.namedSrcs.length; nsi++) {
+                var ns = ch.namedSrcs[nsi];
+                if (ns && ns.url && !seenUrls[ns.url]) {
+                  seenUrls[ns.url] = true;
+                  officialStreams.push(buildStreamEntry(streamName + " \xB7 " + ns.name, ch.name + " [" + ns.name + "]", ch.name + " [" + ns.name + "]", ns.url));
+                }
+              }
+            }
+            var verifiedKey = stripQualitySuffix(cleanKey(ch.id.replace(/^tv:/i, "")));
+            if (VERIFIED_LIVE_BACKUPS[verifiedKey] && !seenUrls[VERIFIED_LIVE_BACKUPS[verifiedKey]]) {
+              seenUrls[VERIFIED_LIVE_BACKUPS[verifiedKey]] = true;
+              officialStreams.push(buildStreamEntry(streamName + " \xB7 Resmi", ch.name + " [Resmi Ak\u0131\u015F]", ch.name + " [Resmi Ak\u0131\u015F]", VERIFIED_LIVE_BACKUPS[verifiedKey]));
             }
             try {
               var liveTarget = isKoolPlaceholder(ch.url) ? ch.url : ch.id;

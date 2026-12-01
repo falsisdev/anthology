@@ -17,6 +17,7 @@ var CONFIG_TTL_MS = 10 * 60 * 1000;
 
 var _cfg = null;
 var _cfgTime = 0;
+var _cfgInFlight = null;
 
 function _cfgLocalRead() {
     // Node ortamı (dev/test/serve): repo kökündeki config.json'i doğrudan oku.
@@ -42,11 +43,22 @@ function _cfgLocalRead() {
 }
 
 function _cfgFetch() {
+    var sig;
+    try {
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+            sig = AbortSignal.timeout(1500);
+        } else if (typeof AbortController !== 'undefined') {
+            var ctrl = new AbortController();
+            setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 1500);
+            sig = ctrl.signal;
+        }
+    } catch (e) {}
     return fetch(CONFIG_URL, {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
             'Accept': 'application/json'
-        }
+        },
+        signal: sig
     }).then(function (res) {
         if (!res || !res.ok) throw new Error('config.json ' + (res && res.status));
         if (typeof res.json === 'function') return res.json();
@@ -57,6 +69,7 @@ function _cfgFetch() {
 function loadConfig() {
     var now = Date.now();
     if (_cfg && (now - _cfgTime < CONFIG_TTL_MS)) return Promise.resolve(_cfg);
+    if (_cfgInFlight) return _cfgInFlight;
 
     var local = _cfgLocalRead();
     if (local && typeof local === 'object') {
@@ -65,18 +78,21 @@ function loadConfig() {
         return Promise.resolve(_cfg);
     }
 
-    return _cfgFetch()
+    _cfgInFlight = _cfgFetch()
         .then(function (c) {
             _cfg = (c && typeof c === 'object') ? c : {};
-            _cfgTime = now;
+            _cfgTime = Date.now();
+            _cfgInFlight = null;
             return _cfg;
         })
         .catch(function () {
             // Çevresel blok / ağ hatası: varsayılanlar kalsın.
-            _cfg = null;
-            _cfgTime = now;
+            _cfg = _cfg || null;
+            _cfgTime = Date.now();
+            _cfgInFlight = null;
             return _cfg;
         });
+    return _cfgInFlight;
 }
 
 function val(pathStr) {

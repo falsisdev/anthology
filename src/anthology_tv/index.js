@@ -38,7 +38,7 @@ async function getStreams(args) {
     var sportMeta = await allTvBase.getMeta({ id: targetId });
     var chName = (sportMeta && sportMeta.meta && sportMeta.meta.name) ? sportMeta.meta.name : targetId.replace(/^tv:/i, '');
     if (/bein|sport|tivibu|trt\s*spor|a\s*spor|eurosport|nba|f1|exxen|tabii\s*spor|smart\s*spor/i.test(chName + ' ' + targetId)) {
-      var sportStreams = await resolveMultiSportStreams(targetId, chName, { url: '', backup: '', backups: [] });
+      var sportStreams = await resolveMultiSportStreams(targetId, chName, { skipKool: true });
       var seen = {};
       list.forEach(function (s) { if (s && s.url) seen[s.url] = true; });
       (sportStreams || []).forEach(function (s) {

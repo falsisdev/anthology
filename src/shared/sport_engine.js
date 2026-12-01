@@ -9,16 +9,17 @@
  */
 
 const { loadConfig, val } = require("./config.js");
+const { timeoutSignal } = require("./http.js");
 const { resolveAllKoolStreams, getKoolKeyByUrlOrId } = require("./kool_engine.js");
 
 var TARAFTARIUM_SITE = "https://taraftarium24-246.top/";
 var TARAFTARIUM_API = "https://teletv15.top";
 var TARAFTARIUM_BASE_NUM = 246;
 
-var ARDA_SITE = "https://selcuksporkral1.cc";
+var ARDA_SITE = "https://selcuksporkral4.cc";
 var ALEMDAR_SITE = "https://alemdarsport.cfd";
-var MAHSUN_SITE = "https://mahsunsports58.xyz";
-var PAPAZ_SITE = "https://www.papazsports1033.pro";
+var MAHSUN_SITE = "https://mahsunsports63.xyz";
+var PAPAZ_SITE = "https://www.papazsports1040.pro";
 
 var _HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -343,7 +344,7 @@ function resolveTaraftariumBase() {
     var baseApi = _resolvedT24Api || TARAFTARIUM_API;
     var baseSite = _resolvedT24Site || TARAFTARIUM_SITE;
 
-    return fetch(baseApi + "/load/channels.php", { headers: _HEADERS })
+    return fetch(baseApi + "/load/channels.php", { headers: _HEADERS, signal: timeoutSignal(3500) })
         .then(function(res) {
             if (res && res.status === 200) {
                 _resolvedT24Api = baseApi;
@@ -367,7 +368,7 @@ function resolveTaraftariumBase() {
                 }
                 var curN = cands[i++];
                 var candUrl = "https://taraftarium24-" + curN + ".top/";
-                return fetch(candUrl, { headers: _HEADERS })
+                return fetch(candUrl, { headers: _HEADERS, signal: timeoutSignal(3000) })
                     .then(function(r) { return r.text(); })
                     .then(function(html) {
                         if (!html) return tryNext();
@@ -388,7 +389,7 @@ function fetchTaraftariumStream(channelId) {
     if (!channelId) return Promise.resolve(null);
     return resolveTaraftariumBase().then(function(base) {
         var apiUrl = base.api + "/load/yayinlink.php?id=" + encodeURIComponent(channelId);
-        return fetch(apiUrl, { headers: _HEADERS })
+        return fetch(apiUrl, { headers: _HEADERS, signal: timeoutSignal(3500) })
             .then(function(res) { return res.json(); })
             .then(function(data) {
                 if (data && data.deismackanal && typeof data.deismackanal === 'string' && data.deismackanal.indexOf('m3u8') !== -1) {
@@ -398,7 +399,7 @@ function fetchTaraftariumStream(channelId) {
                         headers: {
                             'User-Agent': _HEADERS['User-Agent'],
                             'Referer': base.site,
-                            'Origin': base.site
+                            'Origin': base.site.replace(/\/+$/, '')
                         }
                     };
                 }
@@ -418,7 +419,8 @@ function fetchArdaSportsStream(channelId) {
         headers: {
             'User-Agent': _HEADERS['User-Agent'],
             'Referer': refHeader
-        }
+        },
+        signal: timeoutSignal(3500)
     })
     .then(function(res) { return res.text(); })
     .then(function(html) {
@@ -429,7 +431,8 @@ function fetchArdaSportsStream(channelId) {
             headers: {
                 'User-Agent': _HEADERS['User-Agent'],
                 'Referer': watchUrl
-            }
+            },
+            signal: timeoutSignal(3500)
         });
     })
     .then(function(res) { return res ? res.text() : null; })
@@ -476,7 +479,7 @@ function fetchAlemdarStream(channelId) {
     }
 
     var channelUrl = ALEMDAR_SITE + "/channel.php?id=" + encodeURIComponent(channelId);
-    return fetch(channelUrl, { headers: _HEADERS })
+    return fetch(channelUrl, { headers: _HEADERS, signal: timeoutSignal(3500) })
         .then(function(res) { return res.text(); })
         .then(function(html) {
             var flotfMatch = html.match(/flotfUrl\s*=\s*[`'"](https:\/\/[^`'"]+index\.m3u8)/);
@@ -509,19 +512,23 @@ function resolveMahsunBaseUrl() {
     }
 
     var probeUrl = MAHSUN_SITE + "/event.html?id=androstreamlivebs1";
-    return fetch(probeUrl, { headers: _HEADERS })
+    return fetch(probeUrl, { headers: _HEADERS, signal: timeoutSignal(3500) })
         .then(function(res) { return res.text(); })
         .then(function(html) {
-            var baseMatch = html.match(/["'](https:\/\/andro\.[^"']+\/checklist\/)["']/);
-            if (baseMatch) {
-                _cachedMahsunBase = baseMatch[1];
+            var re = /["'](https:\/\/andro\.[^"']+\/checklist\/)["']/g;
+            var m, last = null;
+            while ((m = re.exec(html)) !== null) {
+                last = m[1];
+            }
+            if (last) {
+                _cachedMahsunBase = last;
                 _cachedMahsunTime = now;
                 return _cachedMahsunBase;
             }
             throw new Error("No mahsun base");
         })
         .catch(function() {
-            var fallback = "https://andro.evrenesoglu235.click/checklist/";
+            var fallback = "https://andro.evrenesoglu255.click/checklist/";
             _cachedMahsunBase = fallback;
             _cachedMahsunTime = now;
             return fallback;
@@ -562,7 +569,8 @@ function fetchPapazStream(channelId) {
             'X-Requested-With': 'XMLHttpRequest',
             'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
         },
-        body: 'channel=' + encodeURIComponent(channelId)
+        body: 'channel=' + encodeURIComponent(channelId),
+        signal: timeoutSignal(3500)
     })
     .then(function(res) { return res.json(); })
     .then(function(json) {
@@ -584,12 +592,23 @@ function fetchPapazStream(channelId) {
 }
 
 function makeStream(name, title, url, headers) {
+    var hdrs = headers || { 'User-Agent': _HEADERS['User-Agent'] };
     return {
         name: name,
         title: title,
         url: url,
-        headers: headers,
-        behaviorHints: { isLive: true }
+        quality: '1080p',
+        type: 'hls',
+        format: 'hls',
+        isHls: true,
+        headers: hdrs,
+        behaviorHints: {
+            isLive: true,
+            notWebReady: true,
+            proxyHeaders: {
+                request: hdrs
+            }
+        }
     };
 }
 
@@ -665,8 +684,9 @@ async function resolveAnthologyLiveStreams(channelIdOrName, fallbackTitle, opts)
  * 5 Büyük Spor Platformu (MahsunSports, AlemdarSport, Taraftarium24, ArdaSports, PapazSports)
  * ve Kool.ws sunucu havuzlarını (kool1, kool6, kool7) paralel olarak doğrudan yerelde çözer.
  */
-async function resolveMultiSportStreams(channelIdOrName, fallbackTitle) {
+async function resolveMultiSportStreams(channelIdOrName, fallbackTitle, opts) {
     await initSportConfig();
+    opts = opts || {};
     var map = findSportChannelMapping(channelIdOrName);
     var chTitle = fallbackTitle || (map && map.name) || String(channelIdOrName).toUpperCase();
     var koolKeyFromUrl = getKoolKeyByUrlOrId(channelIdOrName);
@@ -679,7 +699,7 @@ async function resolveMultiSportStreams(channelIdOrName, fallbackTitle) {
     var alPromise = (map && map.alemdarsport) ? withTimeout(fetchAlemdarStream(map.alemdarsport), pTimeout) : Promise.resolve(null);
     var mPromise = (map && map.mahsunsports) ? withTimeout(fetchMahsunStream(map.mahsunsports), pTimeout) : Promise.resolve(null);
     var pPromise = (map && map.papazsports) ? withTimeout(fetchPapazStream(map.papazsports), pTimeout) : Promise.resolve(null);
-    var kPromise = canonicalKey ? withTimeout(resolveAllKoolStreams(canonicalKey, chTitle), 5500) : Promise.resolve([]);
+    var kPromise = (!opts.skipKool && canonicalKey) ? withTimeout(resolveAllKoolStreams(canonicalKey, chTitle), 5500) : Promise.resolve([]);
 
     var results = await Promise.all([mPromise, alPromise, tPromise, aPromise, pPromise, kPromise]);
 

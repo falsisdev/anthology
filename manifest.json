@@ -1,6 +1,6 @@
 {
   "name": "Anthology",
-  "version": "1.8.44",
+  "version": "1.8.45",
   "author": "falsisdev",
   "description": "Anthology - Türkçe Dizi, Film, Anime ve Canlı TV/Spor Eklenti Deposu",
   "scrapers": [
@@ -8,7 +8,7 @@
       "id": "anthology_tv",
       "name": "Anthology Canlı TV",
       "description": "Tüm Türkçe Ulusal, Spor, Haber, Sinema, Belgesel, Çocuk, Müzik ve Yerel Canlı TV kanalları tek bir birleşik Vessel eklentisinde.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -61,7 +61,7 @@
       "id": "anthology_plus",
       "name": "Anthology+",
       "description": "TMDB kimliğiyle tam eşleşen birleşik Film, Dizi ve Anime akış motoru (Vixolity, HDFilmDelisi, SinemaCX, AnimeciX, SeiCode, SonAnime).",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -88,7 +88,7 @@
       "id": "filmmodu",
       "name": "FilmModu",
       "description": "FilmModu (filmmodu.one ve filmmodu.live/Pilavyer yedekli) canlı segment doğrulamalı 1080p film akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -128,7 +128,7 @@
       "id": "hdfilmcehennemi",
       "name": "HDFilmCehennemi",
       "description": "HDFilmCehennemi (hdfilmcehennemi.nl) 1080p CloseLoad Çift Ses (TR Dublaj / Orijinal) ve Türkçe altyazılı film arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -169,7 +169,7 @@
       "id": "hdfilmdelisi",
       "name": "HDFilmDelisi",
       "description": "HDFilmDelisi film ve dizi arşivi; Vixolity Çift Ses / TR Dublaj & Altyazı 1080p HLS akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -209,7 +209,7 @@
       "id": "hdfilmizle",
       "name": "HDFilmİzle",
       "description": "HDFilmİzle (hdfilmizle.vip / .ink) Vidrame, Vidmoxy ve FastPlay 1080p HLS film arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -249,7 +249,7 @@
       "id": "kultfilmler",
       "name": "KultFilmler",
       "description": "KultFilmler (kultfilmler.net) klasik film ve dizi arşivi; VidMoly / Vidpapi 1080p HLS akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -289,7 +289,7 @@
       "id": "liderfilmizle",
       "name": "LiderFilm",
       "description": "LiderFilm (liderfilmizle.vip) yerli & yabancı film ve dizi arşivi; 1080p HLS ve WebVTT altyazıları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "metemel",
       "supportedTypes": [
         "movie",
@@ -341,7 +341,7 @@
       "id": "setfilmizle",
       "name": "SetFilmİzle",
       "description": "SetFilmİzle (setfilmizle.ltd) 1080p FastPlay HLS film ve yabancı dizi arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -392,7 +392,7 @@
       "id": "sinemacx",
       "name": "SinemaCX",
       "description": "Sinemacc.com (SinemaCX) ve Vixolity HLS destekli 1080p Türkçe film arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -414,7 +414,7 @@
       "id": "webteizle",
       "name": "Webteİzle",
       "description": "Webteİzle film arşivi; Türkçe Dublaj ve Altyazılı VidMoly / Ok.ru / Sibnet 1080p akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -434,7 +434,7 @@
     },
     {
       "author": "falsisdev",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "enabled": true,
       "supportsExternalPlayer": true,
       "id": "anthology_diziler",
@@ -449,7 +449,7 @@
         "hls",
         "m3u8"
       ],
-      "logo": "https://raw.githubusercontent.com/falsisdev/anthology-vessel/main/assets/canli/now.png",
+      "logo": "https://raw.githubusercontent.com/falsisdev/anthology-vessel/main/assets/logo_1_transparent.png",
       "catalogs": [
         {
           "id": "anthology_diziler",
@@ -470,7 +470,7 @@
       "id": "ddizi",
       "name": "DDizi",
       "description": "DDizi (ddizi.tel) yerli dizi arşivi; Ciner/Yandex CDN, Dailymotion ve YouTube resmi bölüm akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -511,7 +511,7 @@
       "id": "ddizibox",
       "name": "DDiziBox",
       "description": "DDiziBox (ddizibox.com) yerli/yabancı dizi, film ve anime arşivi; Pilavyer 1080p HLS ve Türkçe altyazılar.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -575,7 +575,7 @@
       "id": "dizibak",
       "name": "DiziBak",
       "description": "DiziBak (dizibak.net) canlı AJAX arama ve Dean Edwards çözücülü yabancı dizi 1080p HLS arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -616,7 +616,7 @@
       "id": "diziboxizle",
       "name": "DiziBoxİzle",
       "description": "DiziBoxİzle (diziboxizle.com) yabancı dizi arşivi; VidMoly 1080p HLS ve Ok.ru akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -657,7 +657,7 @@
       "id": "dizimom",
       "name": "DiziMom",
       "description": "DiziMom (ddizimom.net) ve Pilavyer Player üzerinden yabancı dizi ve film 1080p HLS akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -697,7 +697,7 @@
       "id": "dizipod",
       "name": "DiziPod",
       "description": "DiziPod (dizipod.com ve player.dizipod.com) üzerinden yabancı dizi ve filmler için doğrudan 1080p HLS akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -731,7 +731,7 @@
       "id": "diziyou",
       "name": "DiziYou",
       "description": "DiziYou (diziyou.one) üzerinden doğrudan storage HLS master akışları ve Türkçe VTT altyazıları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -751,7 +751,7 @@
     },
     {
       "author": "falsisdev",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "enabled": true,
       "supportsExternalPlayer": true,
       "id": "puhutv",
@@ -785,7 +785,7 @@
     },
     {
       "author": "falsisdev",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "enabled": true,
       "supportsExternalPlayer": true,
       "id": "trdiziizle",
@@ -821,7 +821,7 @@
       "id": "tvdiziler",
       "name": "TvDiziler",
       "description": "TvDiziler (tvdiziler.tv) ve YouTube resmi bölüm yedekli yerli TV dizileri arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -862,7 +862,7 @@
       "id": "yabancidizi",
       "name": "YabancıDizi",
       "description": "YabancıDizi (yabancidizi.news) üzerinden VidMoly Türkçe Dublaj ve Altyazılı 1080p HLS yabancı dizi arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -885,7 +885,7 @@
       "id": "youtube_dizifilm",
       "name": "YouTube Dizi & Film",
       "description": "Resmi YouTube yapımcı ve TV kanalları üzerinden yerli dizilerin tam bölümleri ve klasik Türk filmleri (1080p HLS/MP4).",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "metemel",
       "supportedTypes": [
         "movie",
@@ -938,7 +938,7 @@
       "id": "animecix",
       "name": "AnimeciX",
       "description": "AnimeciX (animecix.tv) ve TauVideo üzerinden Türkçe altyazılı anime dizi ve filmleri (1080p MP4).",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -977,7 +977,7 @@
       "id": "animeprax",
       "name": "AnimePraX",
       "description": "AnimePraX (animeprax.com) Sibnet, OK.ru, Dailymotion ve DiziWatch yedekli Türkçe anime arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -1018,7 +1018,7 @@
       "id": "animom",
       "name": "AniMOM",
       "description": "AniMOM (animom.org) HDPlayer, Sibnet, YourUpload ve DiziWatch yedekli Türkçe anime arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -1059,7 +1059,7 @@
       "id": "anizium",
       "name": "Anizium",
       "description": "Anizium (anizium.co) 4K & 1080p Türkçe Dublaj/Altyazılı anime akışları ve WebVTT altyazıları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -1101,7 +1101,7 @@
       "id": "anizm",
       "name": "Anizm",
       "description": "Anizm (anizm.net) V3 AnizmPlayer, OK.ru ve Sibnet Türkçe altyazılı anime arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -1142,7 +1142,7 @@
       "id": "asyaanimeleri",
       "name": "AsyaAnimeleri",
       "description": "AsyaAnimeleri (asyaanimeleri.top) Sibnet, OK.ru, Mail.ru, Rumble ve VidMoly Türkçe altyazılı anime arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -1183,7 +1183,7 @@
       "id": "diziwatch",
       "name": "DiziWatch",
       "description": "DiziWatch (diziwatch.org) yabancı dizi ve anime arşivi; AnizmPlayer 1080p HLS, Ok.ru MP4 ve Sibnet akışları.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "movie",
@@ -1213,7 +1213,7 @@
       "id": "seicode",
       "name": "SeiCode",
       "description": "SeiCode (seicode.net / next.seicode.net) TauVideo, OK.ru, Sibnet, VidMoly ve MP4Upload Türkçe altyazılı anime arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",
@@ -1255,7 +1255,7 @@
       "id": "sonanime",
       "name": "SonAnime",
       "description": "SonAnime (sonanime.com) üzerinden Türkçe altyazılı doğrudan 1080p-360p MP4 anime arşivi.",
-      "version": "1.8.44",
+      "version": "1.8.45",
       "author": "falsisdev",
       "supportedTypes": [
         "tv",

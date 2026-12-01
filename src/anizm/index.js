@@ -23,7 +23,7 @@ function cfgReady() {
  * Anime serileri için AnizmPlayer (FirePlayer HLS), OK.ru ve Sibnet doğrudan akışları sağlar.
  */
 
-var BASE_URL = "https://anizm.net";
+var BASE_URL = "https://cdn.anizm.net";
 var PLAYER_API = "https://anizmplayer.com";
 var SITE_NAME = "Anizm";
 
@@ -716,7 +716,7 @@ async function getCatalog(args) {
       var seen = {};
 
       // 1) V3 Series Cards (<article class="v3-series-card">)
-      var seriesCards = Array.from(page.text.matchAll(/<article[^>]*class="[^"]*v3-series-card[^"]*"[^>]*>[\s\S]*?<a[^>]+href="https:\/\/anizm\.net\/([^"\/]+)"[\s\S]*?alt="([^"]*?)(?:\s+posteri)?"[\s\S]*?<\/article>/gi));
+      var seriesCards = Array.from(page.text.matchAll(/<article[^>]*class="[^"]*v3-series-card[^"]*"[^>]*>[\s\S]*?<a[^>]+href="https:\/\/(?:cdn\.)?anizm\.net\/([^"\/]+)"[\s\S]*?alt="([^"]*?)(?:\s+posteri)?"[\s\S]*?<\/article>/gi));
       for (var sc = 0; sc < seriesCards.length && metas.length < 30; sc++) {
         var m = seriesCards[sc];
         var slug = m[1];
@@ -733,7 +733,7 @@ async function getCatalog(args) {
 
       // 2) V3 Episode Cards (<article class="v3-episode-card">)
       if (metas.length < 15) {
-        var epCards = Array.from(page.text.matchAll(/<article[^>]*class="[^"]*v3-episode-card[^"]*"[^>]*>[\s\S]*?<a[^>]+href="https:\/\/anizm\.net\/([^"\/]+)"[\s\S]*?alt="([^"]*?)(?:\s+posteri)?"[\s\S]*?<\/article>/gi));
+        var epCards = Array.from(page.text.matchAll(/<article[^>]*class="[^"]*v3-episode-card[^"]*"[^>]*>[\s\S]*?<a[^>]+href="https:\/\/(?:cdn\.)?anizm\.net\/([^"\/]+)"[\s\S]*?alt="([^"]*?)(?:\s+posteri)?"[\s\S]*?<\/article>/gi));
         for (var ec = 0; ec < epCards.length && metas.length < 30; ec++) {
           var em = epCards[ec];
           var rawSlug = em[1] || "";

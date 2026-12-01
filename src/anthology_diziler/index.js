@@ -481,6 +481,13 @@ async function getMeta(id) {
         var slug = decodeURIComponent(rest.split(':')[0] || '');
         if (!slug) return { meta: null };
         var name = slug.replace(/-/g, ' ');
+        if (canal === 'kanald') {
+            var kdHtml = await fetchText(KANALD_BASE + '/' + slug).catch(function () { return ''; });
+            var h1m = kdHtml.match(/<h1[^>]*class=["'][^"']*program-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i) || kdHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+            if (h1m && !/t[üu]m\s+b[öo]l[üu]mler/i.test(h1m[1])) {
+                name = decodeHtmlEntities(h1m[1].replace(/<[^>]+>/g, '')).trim() || name;
+            }
+        }
         if (canal === 'now') {
             var sm = await fetchText(NOW_BASE + '/sitemap.xml');
             var smSub = (sm.match(/<loc>([^<]+sitemap_episodes[^<]+)<\/loc>/i) || [])[1];

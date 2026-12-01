@@ -116,7 +116,14 @@ function getCatalog(args) {
 }
 
 function cleanKey(s) {
-    return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+    return (s || '')
+        .toString()
+        .replace(/İ/g, 'I')
+        .replace(/ı/g, 'i')
+        .toLowerCase()
+        .replace(/\.tr$/i, '')
+        .replace(/[^a-z0-9]/g, '')
+        .replace(/(?:fhd|uhd|4k|hd|sd)$/g, '');
 }
 
 function getMeta(args) {
@@ -312,16 +319,26 @@ async function getStreams(args) {
             if (!chosen.urlLine || isKoolPlaceholder || seenUrls[chosen.urlLine]) return;
             seenUrls[chosen.urlLine] = true;
             var ytMatch = chosen.urlLine.match(/(?:watch\?v=|embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+            var isMp4 = /\.mp4(?:\?|$)/i.test(chosen.urlLine);
             var sObj = {
                 name: encrypted ? '⌜ Anthology Spor ⌟' : '⌜ Anthology ⌟',
                 title: chosen.aliasName + (ytMatch ? ' [Canlı HD · YouTube]' : ' [Canlı HD · Resmi]'),
                 url: chosen.urlLine,
+                quality: '1080p',
+                type: isMp4 ? 'mp4' : 'hls',
+                format: isMp4 ? 'mp4' : 'hls',
+                isHls: !isMp4,
                 behaviorHints: { isLive: true }
             };
             if (ytMatch) {
                 sObj.ytId = ytMatch[1];
+                delete sObj.type;
+                delete sObj.format;
+                delete sObj.isHls;
             } else {
                 sObj.headers = _HEADERS;
+                sObj.behaviorHints.notWebReady = true;
+                sObj.behaviorHints.proxyHeaders = { request: _HEADERS };
             }
             streams.push(sObj);
         };
@@ -355,16 +372,26 @@ async function getStreams(args) {
             if (ns.url && !seenUrls[ns.url]) {
                 seenUrls[ns.url] = true;
                 var ytMatch2 = ns.url.match(/(?:watch\?v=|embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+                var isMp4_2 = /\.mp4(?:\?|$)/i.test(ns.url);
                 var sObj2 = {
                     name: encrypted ? ('⌜ Anthology Spor · ' + ns.name + ' ⌟') : ('⌜ Anthology · ' + ns.name + ' ⌟'),
                     title: chosen.aliasName + ' [' + ns.name + (ytMatch2 ? ' · YouTube' : '') + ']',
                     url: ns.url,
+                    quality: '1080p',
+                    type: isMp4_2 ? 'mp4' : 'hls',
+                    format: isMp4_2 ? 'mp4' : 'hls',
+                    isHls: !isMp4_2,
                     behaviorHints: { isLive: true }
                 };
                 if (ytMatch2) {
                     sObj2.ytId = ytMatch2[1];
+                    delete sObj2.type;
+                    delete sObj2.format;
+                    delete sObj2.isHls;
                 } else {
                     sObj2.headers = _HEADERS;
+                    sObj2.behaviorHints.notWebReady = true;
+                    sObj2.behaviorHints.proxyHeaders = { request: _HEADERS };
                 }
                 streams.push(sObj2);
             }
@@ -378,8 +405,12 @@ async function getStreams(args) {
             name: isEncryptedChannel(matchedName, matchedCId) ? '⌜ Anthology Spor · Resmi ⌟' : '⌜ Anthology · Resmi ⌟',
             title: matchedName + ' [Resmi Akış]',
             url: matchedBackup,
+            quality: '1080p',
+            type: 'hls',
+            format: 'hls',
+            isHls: true,
             headers: _HEADERS,
-            behaviorHints: { isLive: true }
+            behaviorHints: { isLive: true, notWebReady: true, proxyHeaders: { request: _HEADERS } }
         });
     } else {
         for (var bk in KNOWN_BACKUPS) {
@@ -389,8 +420,12 @@ async function getStreams(args) {
                     name: isEncryptedChannel(matchedName, matchedCId) ? '⌜ Anthology Spor · Resmi ⌟' : '⌜ Anthology · Resmi ⌟',
                     title: (matchedName || searchKey.toUpperCase()) + ' [Resmi Akış]',
                     url: KNOWN_BACKUPS[bk],
+                    quality: '1080p',
+                    type: 'hls',
+                    format: 'hls',
+                    isHls: true,
                     headers: _HEADERS,
-                    behaviorHints: { isLive: true }
+                    behaviorHints: { isLive: true, notWebReady: true, proxyHeaders: { request: _HEADERS } }
                 });
                 break;
             }

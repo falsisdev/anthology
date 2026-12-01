@@ -1,7 +1,7 @@
 /**
  * Anthology Provider: setfilmizle
  * Built from src/setfilmizle/index.js
- * Build: v1.8.44 (anthology build system)
+ * Build: v1.8.45 (anthology build system)
  */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
@@ -91,6 +91,7 @@ var require_config = __commonJS({
     var CONFIG_TTL_MS = 10 * 60 * 1e3;
     var _cfg = null;
     var _cfgTime = 0;
+    var _cfgInFlight = null;
     function _cfgLocalRead() {
       try {
         if (typeof require === "undefined") return null;
@@ -116,11 +117,28 @@ var require_config = __commonJS({
       return null;
     }
     function _cfgFetch() {
+      var sig;
+      try {
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          sig = AbortSignal.timeout(1500);
+        } else if (typeof AbortController !== "undefined") {
+          var ctrl = new AbortController();
+          setTimeout(function() {
+            try {
+              ctrl.abort();
+            } catch (e) {
+            }
+          }, 1500);
+          sig = ctrl.signal;
+        }
+      } catch (e) {
+      }
       return fetch(CONFIG_URL, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
           "Accept": "application/json"
-        }
+        },
+        signal: sig
       }).then(function(res) {
         if (!res || !res.ok) throw new Error("config.json " + (res && res.status));
         if (typeof res.json === "function") return res.json();
@@ -132,21 +150,25 @@ var require_config = __commonJS({
     function loadConfig2() {
       var now = Date.now();
       if (_cfg && now - _cfgTime < CONFIG_TTL_MS) return Promise.resolve(_cfg);
+      if (_cfgInFlight) return _cfgInFlight;
       var local = _cfgLocalRead();
       if (local && typeof local === "object") {
         _cfg = local;
         _cfgTime = now;
         return Promise.resolve(_cfg);
       }
-      return _cfgFetch().then(function(c) {
+      _cfgInFlight = _cfgFetch().then(function(c) {
         _cfg = c && typeof c === "object" ? c : {};
-        _cfgTime = now;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       }).catch(function() {
-        _cfg = null;
-        _cfgTime = now;
+        _cfg = _cfg || null;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       });
+      return _cfgInFlight;
     }
     function val2(pathStr) {
       if (!_cfg || !pathStr) return void 0;

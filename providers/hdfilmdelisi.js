@@ -1,7 +1,7 @@
 /**
  * Anthology Provider: hdfilmdelisi
  * Built from src/hdfilmdelisi/index.js
- * Build: v1.8.44 (anthology build system)
+ * Build: v1.8.45 (anthology build system)
  */
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
@@ -91,6 +91,7 @@ var require_config = __commonJS({
     var CONFIG_TTL_MS = 10 * 60 * 1e3;
     var _cfg = null;
     var _cfgTime = 0;
+    var _cfgInFlight = null;
     function _cfgLocalRead() {
       try {
         if (typeof require === "undefined") return null;
@@ -116,11 +117,28 @@ var require_config = __commonJS({
       return null;
     }
     function _cfgFetch() {
+      var sig;
+      try {
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          sig = AbortSignal.timeout(1500);
+        } else if (typeof AbortController !== "undefined") {
+          var ctrl = new AbortController();
+          setTimeout(function() {
+            try {
+              ctrl.abort();
+            } catch (e) {
+            }
+          }, 1500);
+          sig = ctrl.signal;
+        }
+      } catch (e) {
+      }
       return fetch(CONFIG_URL, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
           "Accept": "application/json"
-        }
+        },
+        signal: sig
       }).then(function(res) {
         if (!res || !res.ok) throw new Error("config.json " + (res && res.status));
         if (typeof res.json === "function") return res.json();
@@ -132,21 +150,25 @@ var require_config = __commonJS({
     function loadConfig2() {
       var now = Date.now();
       if (_cfg && now - _cfgTime < CONFIG_TTL_MS) return Promise.resolve(_cfg);
+      if (_cfgInFlight) return _cfgInFlight;
       var local = _cfgLocalRead();
       if (local && typeof local === "object") {
         _cfg = local;
         _cfgTime = now;
         return Promise.resolve(_cfg);
       }
-      return _cfgFetch().then(function(c) {
+      _cfgInFlight = _cfgFetch().then(function(c) {
         _cfg = c && typeof c === "object" ? c : {};
-        _cfgTime = now;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       }).catch(function() {
-        _cfg = null;
-        _cfgTime = now;
+        _cfg = _cfg || null;
+        _cfgTime = Date.now();
+        _cfgInFlight = null;
         return _cfg;
       });
+      return _cfgInFlight;
     }
     function val2(pathStr) {
       if (!_cfg || !pathStr) return void 0;
@@ -186,9 +208,46 @@ var require_config = __commonJS({
   }
 });
 
+// src/shared/http.js
+var require_http = __commonJS({
+  "src/shared/http.js"(exports2, module2) {
+    var DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    function timeoutSignal2(ms) {
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+        return AbortSignal.timeout(ms);
+      }
+      var controller = new AbortController();
+      setTimeout(function() {
+        controller.abort();
+      }, ms);
+      return controller.signal;
+    }
+    function fetchWithTimeout2(url, options, ms) {
+      ms = ms || 1e4;
+      options = options || {};
+      if (!options.signal) {
+        options.signal = timeoutSignal2(ms);
+      }
+      if (!options.headers) {
+        options.headers = {};
+      }
+      if (!options.headers["User-Agent"] && !options.headers["user-agent"]) {
+        options.headers["User-Agent"] = DEFAULT_UA;
+      }
+      return fetch(url, options);
+    }
+    module2.exports = {
+      DEFAULT_UA,
+      timeoutSignal: timeoutSignal2,
+      fetchWithTimeout: fetchWithTimeout2
+    };
+  }
+});
+
 // src/hdfilmdelisi/index.js
 var { sortStreamsByQuality } = require_quality();
 var { loadConfig, val, wrapAll } = require_config();
+var { timeoutSignal } = require_http();
 var _cfgReady = null;
 function cfgReady() {
   if (!_cfgReady) {
@@ -201,7 +260,7 @@ function cfgReady() {
   }
   return _cfgReady;
 }
-var BASE_URL = "https://hdfilmdelisi.one";
+var BASE_URL = "https://hdfilmdelisi1.com";
 var TMDB_API_KEY = "500330721680edb6d5f7f12ba7cd9023";
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -227,9 +286,7 @@ function ultraClean(str) {
 function fetchWithTimeout(url, options, ms) {
   var opts = options || {};
   try {
-    if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
-      opts.signal = AbortSignal.timeout(ms || 15e3);
-    }
+    opts.signal = timeoutSignal(ms || 15e3);
   } catch (e) {
   }
   return fetch(url, opts);

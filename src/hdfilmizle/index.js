@@ -1,5 +1,6 @@
 const { sortStreamsByQuality } = require("../shared/quality.js");
 const { loadConfig, val, wrapAll } = require("../shared/config.js");
+const { timeoutSignal } = require("../shared/http.js");
 
 var _cfgReady = null;
 function cfgReady() {
@@ -15,12 +16,12 @@ function cfgReady() {
 }
 
 /**
- * Anthology - HDFilmIzle Provider (Vip + Ink)
- * https://www.hdfilmizle.vip / https://www.hdfilmizle.ink
+ * Anthology - HDFilmIzle Provider (Live + To + Vip + Ink)
+ * https://www.hdfilmizle.live / https://www.hdfilmizle.to
  * Film arşivi; Vidrame, Vidmoxy ve FastPlay 1080p HLS master akışları (TR/EN altyazı).
  */
 
-var BASES = ['https://www.hdfilmizle.vip', 'https://www.hdfilmizle.ink'];
+var BASES = ['https://www.hdfilmizle.live', 'https://www.hdfilmizle.to', 'https://www.hdfilmizle.ink', 'https://www.hdfilmizle.vip'];
 var TMDB_API_KEY = '500330721680edb6d5f7f12ba7cd9023';
 
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -37,9 +38,7 @@ function ultraClean(str) {
 function fetchWithTimeout(url, options, ms) {
     var opts = options || {};
     try {
-        if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
-            opts.signal = AbortSignal.timeout(ms || 15000);
-        }
+        opts.signal = timeoutSignal(ms || 15000);
     } catch (e) {}
     return fetch(url, opts);
 }
@@ -165,40 +164,44 @@ function parseCards(html, base) {
 }
 
 async function searchVip(query) {
-    try {
-        var base = (BASES && BASES[0]) || 'https://www.hdfilmizle.vip';
-        var form = new URLSearchParams();
-        form.append('query', query);
-        var res = await fetchWithTimeout(base + '/search/', {
-            method: 'POST',
-            headers: {
-                'User-Agent': UA,
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Referer': base + '/'
-            },
-            body: form.toString()
-        }, 15000);
-        if (!res.ok) return [];
-        var items = await res.json();
-        if (!Array.isArray(items)) return [];
-        var out = [];
-        for (var i = 0; i < items.length; i++) {
-            var item = items[i];
-            if (!item || !item.slug) continue;
-            var href = base + '/' + item.slug.replace(/^\/+|\/+$/g, '') + '/';
-            var poster = item.thumb_url ? (item.thumb_url.startsWith('http') ? item.thumb_url : (base + item.thumb_url)) : '';
-            out.push({
-                title: item.name || '',
-                href: href,
-                poster: poster,
-                base: base,
-                year: item.year ? parseInt(item.year, 10) : null
-            });
-        }
-        return out;
-    } catch (e) {
-        return [];
+    var basesToTry = (BASES && BASES.length) ? BASES : ['https://www.hdfilmizle.live'];
+    for (var bi = 0; bi < basesToTry.length; bi++) {
+        var base = basesToTry[bi];
+        if (!base || base.indexOf('ink') !== -1) continue;
+        try {
+            var form = new URLSearchParams();
+            form.append('query', query);
+            var res = await fetchWithTimeout(base + '/search/', {
+                method: 'POST',
+                headers: {
+                    'User-Agent': UA,
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Referer': base + '/'
+                },
+                body: form.toString()
+            }, 9000);
+            if (!res.ok) continue;
+            var items = await res.json();
+            if (!Array.isArray(items) || items.length === 0) return [];
+            var out = [];
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                if (!item || !item.slug) continue;
+                var href = base + '/' + item.slug.replace(/^\/+|\/+$/g, '') + '/';
+                var poster = item.thumb_url ? (item.thumb_url.startsWith('http') ? item.thumb_url : (base + item.thumb_url)) : '';
+                out.push({
+                    title: item.name || '',
+                    href: href,
+                    poster: poster,
+                    base: base,
+                    year: item.year ? parseInt(item.year, 10) : null
+                });
+            }
+            if (out.length > 0) return out;
+        } catch (e) {}
     }
+    return [];
 }
 
 async function searchAll(query) {
@@ -465,7 +468,9 @@ async function extractStreamsFromFilmPage(pageUrl, base) {
                         if (iframeUrl.indexOf('vidrame.') !== -1) {
                             var vr = await resolveVidrame(iframeUrl, pageUrl);
                             if (vr && vr.streamUrl) {
-                                var vrHeaders = { 'User-Agent': 'ExoPlayerLib/2.19.1', 'Referer': 'https://vidrame.pro/' };
+                                var vrOrig = 'https://vidrame.pro';
+                                try { vrOrig = new URL(iframeUrl).origin; } catch (e) {}
+                                var vrHeaders = { 'User-Agent': 'ExoPlayerLib/2.19.1', 'Referer': vrOrig + '/' };
                                 streams.push({
                                     name: 'HDFilmIzle',
                                     title: '⌜ HDFilmIzle ⌟ | Vidrame (' + pLang + ' - 1080p HLS)',
@@ -482,7 +487,9 @@ async function extractStreamsFromFilmPage(pageUrl, base) {
                         } else if (iframeUrl.indexOf('vidmoxy.') !== -1) {
                             var vm = await resolveVidmoxy(iframeUrl, pageUrl);
                             if (vm && vm.streamUrl) {
-                                var vmHeaders = { 'User-Agent': 'ExoPlayerLib/2.19.1', 'Referer': 'https://vidmoxy.net/' };
+                                var vmOrig = 'https://vidmoxy.net';
+                                try { vmOrig = new URL(iframeUrl).origin; } catch (e) {}
+                                var vmHeaders = { 'User-Agent': 'ExoPlayerLib/2.19.1', 'Referer': vmOrig + '/' };
                                 streams.push({
                                     name: 'HDFilmIzle',
                                     title: '⌜ HDFilmIzle ⌟ | Vidmoxy (' + pLang + ' - 1080p HLS)',
@@ -645,17 +652,13 @@ async function getCatalog(args) {
         if (query) {
             cards = await searchAll(query);
         } else {
-            var base = BASES[0];
-            var url = base.indexOf('vip') !== -1 ? (base + '/') : (base + '/film/');
-            var res = await fetchWithTimeout(url, { headers: headersFor(base) }, 15000);
-            if (res.ok) {
-                cards = parseCards(await res.text(), base);
-            }
-            if (cards.length === 0 && BASES[1]) {
-                var b2 = BASES[1];
-                var u2 = b2.indexOf('vip') !== -1 ? (b2 + '/') : (b2 + '/film/');
-                var r2 = await fetchWithTimeout(u2, { headers: headersFor(b2) }, 15000);
-                if (r2.ok) cards = parseCards(await r2.text(), b2);
+            for (var bi = 0; bi < BASES.length && cards.length === 0; bi++) {
+                try {
+                    var b = BASES[bi];
+                    var u = b.indexOf('ink') !== -1 ? (b + '/film/') : (b + '/');
+                    var r = await fetchWithTimeout(u, { headers: headersFor(b) }, 9000);
+                    if (r.ok) cards = parseCards(await r.text(), b);
+                } catch (e) {}
             }
         }
         var metas = cards.slice(0, 30).map(function(c) {
